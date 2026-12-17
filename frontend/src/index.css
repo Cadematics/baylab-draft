@@ -68,3 +68,35 @@ body { margin: 0; }
   padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 5px; font-size: 12px;
 }
 .tb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.zoom-controls {
+  display: flex; align-items: center; gap: 4px;
+  background: #1f2937; padding: 3px 6px; border-radius: 6px;
+}
+.zoom-controls button {
+  padding: 4px 8px; border: none; border-radius: 4px;
+  background: transparent; color: #f9fafb; font-size: 12px; font-weight: 600;
+  cursor: pointer;
+}
+.zoom-controls button:hover { background: #374151; }
+.zoom-readout { font-size: 12px; color: #d1d5db; min-width: 42px; text-align: center; }
+.canvas-wrap {
+  position: relative; cursor: default;
+}
+.canvas-wrap.panning { cursor: grabbing; }
+.sheet-stage {
+  transform-origin: center center;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.05s linear;
+}
+
+/* Fix SVG collapsing inside flex zoom stage */
+.sheet-stage {
+  width: 100%;
+  height: 100%;
+}
+.sheet-svg {
+  width: min(92vw, 1050px);
+  height: auto;
+  display: block;
+}

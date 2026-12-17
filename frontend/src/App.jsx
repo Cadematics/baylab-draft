@@ -12,6 +12,9 @@ export default function App() {
   const [showHoleTags, setShowHoleTags] = useState(true);
   const [error, setError] = useState("");
   const [dragState, setDragState] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panStart, setPanStart] = useState(null);
   const svgRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -133,7 +136,30 @@ export default function App() {
     }));
   }
 
+  function resetView() {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }
+
+  function handleWheel(e) {
+    if (!ir) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    setZoom((z) => Number(Math.min(4, Math.max(0.25, z * factor)).toFixed(2)));
+  }
+
+  function handleCanvasPointerDown(e) {
+    if (e.shiftKey || e.button === 1) {
+      e.preventDefault();
+      setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y });
+    }
+  }
+
   function handlePointerMove(e) {
+    if (panStart) {
+      setPan({ x: e.clientX - panStart.x, y: e.clientY - panStart.y });
+      return;
+    }
     if (!dragState || !svgRef.current || !ir) return;
     const cursor = getSvgPoint(e.clientX, e.clientY);
     const sh = ir.sheet.height_mm;
@@ -171,10 +197,16 @@ export default function App() {
   const flipY = (y) => sh - y;
 
   return (
-    <div className="app" onPointerMove={handlePointerMove} onPointerUp={() => setDragState(null)}>
+    <div className="app" onPointerMove={handlePointerMove} onPointerUp={() => { setDragState(null); setPanStart(null); }}>
       <header className="topbar">
         <h1>Baylabtech Draft — 3D STEP to 2D Manufacturing Drawing</h1>
         <div className="actions">
+          <div className="zoom-controls">
+            <button onClick={() => setZoom((z) => Number(Math.max(0.25, z - 0.25).toFixed(2)))} title="Zoom out">−</button>
+            <span className="zoom-readout">{Math.round(zoom * 100)}%</span>
+            <button onClick={() => setZoom((z) => Number(Math.min(4, z + 0.25).toFixed(2)))} title="Zoom in">+</button>
+            <button onClick={resetView} title="Reset zoom and pan">Fit</button>
+          </div>
           <button className="btn" disabled={!ir} onClick={() => exportFile("dxf")}>
             Export .DXF
           </button>
@@ -315,8 +347,16 @@ export default function App() {
           )}
         </aside>
 
-        <main className="canvas-wrap">
+        <main
+          className={`canvas-wrap ${panStart ? "panning" : ""}`}
+          onWheel={handleWheel}
+          onPointerDown={handleCanvasPointerDown}
+        >
           {ir ? (
+            <div
+              className="sheet-stage"
+              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+            >
             <svg ref={svgRef} className="sheet-svg" viewBox={`0 0 ${sw} ${sh}`}>
               {/* Border */}
               <rect x={m} y={m} width={sw - 2 * m} height={sh - 2 * m} fill="#fff" stroke="#111" strokeWidth="0.6" />
@@ -472,6 +512,7 @@ export default function App() {
                 </text>
               </g>
             </svg>
+            </div>
           ) : (
             <div className="hint">No drawing loaded yet.</div>
           )}
