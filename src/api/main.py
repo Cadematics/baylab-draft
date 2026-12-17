@@ -119,7 +119,7 @@ def add_view(job_id: str, view_name: str):
     if not job_dir.exists():
         raise HTTPException(status_code=404, detail="Job not found.")
 
-    step_files = list(job_dir.glob("*.step")) + list(job_dir.glob("*.stp"))
+    step_files = [f for f in job_dir.iterdir() if f.is_file() and f.suffix.lower() in (".step", ".stp")]
     if not step_files:
         raise HTTPException(status_code=404, detail="STEP file missing for job.")
 

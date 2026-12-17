@@ -15,6 +15,8 @@ export default function App() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panStart, setPanStart] = useState(null);
+  // contextMenu: { x, y, kind: 'view'|'ord', name?, rail?, idx? } | null
+  const [contextMenu, setContextMenu] = useState(null);
   const svgRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -102,6 +104,76 @@ export default function App() {
       delete nextOffsets[vname];
       return { ...prev, views: nextViews, offsets: nextOffsets };
     });
+  }
+
+  function duplicateView(vname) {
+    setIr((prev) => {
+      const srcView = prev.views[vname];
+      const srcOff = prev.offsets[vname] || [140, 140];
+      if (!srcView) return prev;
+      let n = 1;
+      let newName = `${vname}_copy_${n}`;
+      while (prev.views[newName]) {
+        n += 1;
+        newName = `${vname}_copy_${n}`;
+      }
+      return {
+        ...prev,
+        views: {
+          ...prev.views,
+          [newName]: { ...srcView, name: newName },
+        },
+        offsets: {
+          ...prev.offsets,
+          [newName]: [Number((srcOff[0] + 15).toFixed(2)), Number((srcOff[1] - 15).toFixed(2))],
+        },
+      };
+    });
+  }
+
+  function setViewScale(vname, scale) {
+    setIr((prev) => ({
+      ...prev,
+      views: {
+        ...prev.views,
+        [vname]: { ...prev.views[vname], scale },
+      },
+    }));
+    setContextMenu(null);
+  }
+
+  function duplicateOrd(rail, idx) {
+    setIr((prev) => {
+      const list = [...prev.ordinates[rail]];
+      const item = list[idx];
+      if (!item) return prev;
+      list.splice(idx + 1, 0, {
+        ...item,
+        label_pos: Number((item.label_pos + 8).toFixed(2)),
+      });
+      return {
+        ...prev,
+        ordinates: { ...prev.ordinates, [rail]: list },
+      };
+    });
+  }
+
+  function openContextMenu(e, payload) {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({ x: e.clientX, y: e.clientY, ...payload });
+  }
+
+  function handleMenuAction(action) {
+    if (!contextMenu) return;
+    if (contextMenu.kind === "view") {
+      if (action === "delete") removeView(contextMenu.name);
+      if (action === "duplicate") duplicateView(contextMenu.name);
+    } else if (contextMenu.kind === "ord") {
+      if (action === "delete") removeOrd(contextMenu.rail, contextMenu.idx);
+      if (action === "duplicate") duplicateOrd(contextMenu.rail, contextMenu.idx);
+    }
+    setContextMenu(null);
   }
 
   async function exportFile(fmt) {
@@ -197,7 +269,14 @@ export default function App() {
   const flipY = (y) => sh - y;
 
   return (
-    <div className="app" onPointerMove={handlePointerMove} onPointerUp={() => { setDragState(null); setPanStart(null); }}>
+    <div
+      className="app"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === "Escape") setContextMenu(null); }}
+      onClick={() => contextMenu && setContextMenu(null)}
+      onPointerMove={handlePointerMove}
+      onPointerUp={() => { setDragState(null); setPanStart(null); }}
+    >
       <header className="topbar">
         <h1>Baylabtech Draft — 3D STEP to 2D Manufacturing Drawing</h1>
         <div className="actions">
@@ -364,11 +443,14 @@ export default function App() {
               {/* Draggable Views */}
               {Object.entries(ir.views).map(([vname, view]) => {
                 const [ox, oy] = ir.offsets[vname];
+                const sc = view.scale ?? 1;
                 return (
                   <g
                     key={vname}
                     className="view-group"
+                    onContextMenu={(e) => openContextMenu(e, { kind: "view", name: vname })}
                     onPointerDown={(e) => {
+                      if (e.button === 2) return;
                       e.stopPropagation();
                       const pt = getSvgPoint(e.clientX, e.clientY);
                       setDragState({
@@ -382,14 +464,14 @@ export default function App() {
                     <rect
                       className="view-hitbox"
                       x={ox - 2}
-                      y={flipY(oy + view.height + 2)}
-                      width={view.width + 4}
-                      height={view.height + 4}
+                      y={flipY(oy + view.height * sc + 2)}
+                      width={view.width * sc + 4}
+                      height={view.height * sc + 4}
                     />
                     {view.hidden.map((pl, idx) => (
                       <polyline
                         key={`h-${idx}`}
-                        points={pl.map(([x, y]) => `${ox + x},${flipY(oy + y)}`).join(" ")}
+                        points={pl.map(([x, y]) => `${ox + x * sc},${flipY(oy + y * sc)}`).join(" ")}
                         fill="none"
                         stroke="#9ca3af"
                         strokeWidth="0.3"
@@ -399,21 +481,21 @@ export default function App() {
                     {view.visible.map((pl, idx) => (
                       <polyline
                         key={`v-${idx}`}
-                        points={pl.map(([x, y]) => `${ox + x},${flipY(oy + y)}`).join(" ")}
+                        points={pl.map(([x, y]) => `${ox + x * sc},${flipY(oy + y * sc)}`).join(" ")}
                         fill="none"
                         stroke="#111827"
                         strokeWidth="0.45"
                       />
                     ))}
                     <text
-                      x={ox + view.width / 2}
+                      x={ox + (view.width * sc) / 2}
                       y={flipY(oy - 6.5)}
                       fontSize="3.4"
                       fontWeight="700"
                       textAnchor="middle"
                       fill="#111827"
                     >
-                      {vname.toUpperCase()}
+                      {sc === 1 ? vname.toUpperCase() : `${vname.toUpperCase()} (${sc}:1)`}
                     </text>
                   </g>
                 );
@@ -422,8 +504,9 @@ export default function App() {
               {/* Hole Callout Tags on Top View */}
               {showHoleTags && ir.views.top && ir.offsets.top && ir.hole_table.map((row) => {
                 const [tx, ty] = ir.offsets.top;
-                const hx = tx + row.x;
-                const hy = ty + row.y;
+                const tsc = ir.views.top.scale ?? 1;
+                const hx = tx + row.x * tsc;
+                const hy = ty + row.y * tsc;
                 return (
                   <g key={`tag-${row.tag}`} style={{ pointerEvents: "none" }}>
                     <line x1={hx} y1={flipY(hy)} x2={hx + 4.5} y2={flipY(hy + 4.5)} stroke="#047857" strokeWidth="0.25" />
@@ -439,13 +522,16 @@ export default function App() {
                 <>
                   {ir.ordinates.top_x.map((d, idx) => {
                     const [tx, ty] = ir.offsets.top;
-                    const ax = tx + d.anchor;
-                    const lx = tx + d.label_pos;
+                    const tsc = ir.views.top.scale ?? 1;
+                    const ax = tx + d.anchor * tsc;
+                    const lx = tx + d.label_pos * tsc;
                     return (
                       <g
                         key={`ord-x-${idx}`}
                         className="ord-label"
+                        onContextMenu={(e) => openContextMenu(e, { kind: "ord", rail: "top_x", idx })}
                         onPointerDown={(e) => {
+                          if (e.button === 2) return;
                           e.stopPropagation();
                           setDragState({ kind: "ord", rail: "top_x", idx });
                         }}
@@ -461,13 +547,16 @@ export default function App() {
 
                   {ir.ordinates.top_y.map((d, idx) => {
                     const [tx, ty] = ir.offsets.top;
-                    const ay = ty + d.anchor;
-                    const ly = ty + d.label_pos;
+                    const tsc = ir.views.top.scale ?? 1;
+                    const ay = ty + d.anchor * tsc;
+                    const ly = ty + d.label_pos * tsc;
                     return (
                       <g
                         key={`ord-y-${idx}`}
                         className="ord-label"
+                        onContextMenu={(e) => openContextMenu(e, { kind: "ord", rail: "top_y", idx })}
                         onPointerDown={(e) => {
+                          if (e.button === 2) return;
                           e.stopPropagation();
                           setDragState({ kind: "ord", rail: "top_y", idx });
                         }}
@@ -518,6 +607,37 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {contextMenu && (
+        <div
+          className="ctx-menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {contextMenu.kind === "view" && (
+            <>
+              <div className="ctx-label">Scale</div>
+              <div className="ctx-scale-row">
+                {[0.5, 1, 1.5, 2].map((s) => {
+                  const cur = ir?.views?.[contextMenu.name]?.scale ?? 1;
+                  return (
+                    <button
+                      key={s}
+                      className={cur === s ? "active" : ""}
+                      onClick={() => setViewScale(contextMenu.name, s)}
+                    >
+                      {s}×
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="ctx-divider" />
+            </>
+          )}
+          <button onClick={() => handleMenuAction("duplicate")}>Duplicate</button>
+          <button className="danger" onClick={() => handleMenuAction("delete")}>Delete</button>
+        </div>
+      )}
     </div>
   );
 }

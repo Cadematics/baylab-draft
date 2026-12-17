@@ -166,26 +166,29 @@ def export_sheet_dxf(ir: Dict, out_path: str | Path) -> Path:
     # Views
     for vname, view in ir["views"].items():
         ox, oy = ir["offsets"][vname]
+        sc = float(view.get("scale", 1.0))
         for pl in view["visible"]:
-            msp.add_lwpolyline([(ox + x, oy + y) for x, y in pl], dxfattribs={"layer": "VISIBLE"})
+            msp.add_lwpolyline([(ox + x * sc, oy + y * sc) for x, y in pl], dxfattribs={"layer": "VISIBLE"})
         for pl in view["hidden"]:
-            msp.add_lwpolyline([(ox + x, oy + y) for x, y in pl], dxfattribs={"layer": "HIDDEN"})
-        msp.add_text(vname.upper(), dxfattribs={"layer": "TEXT", "height": 3.2}).set_placement(
-            (ox + view["width"] / 2.0, oy - 6.0)
+            msp.add_lwpolyline([(ox + x * sc, oy + y * sc) for x, y in pl], dxfattribs={"layer": "HIDDEN"})
+        label = vname.upper() if abs(sc - 1.0) < 1e-3 else f"{vname.upper()} ({sc:g}:1)"
+        msp.add_text(label, dxfattribs={"layer": "TEXT", "height": 3.2}).set_placement(
+            (ox + (view["width"] * sc) / 2.0, oy - 6.0)
         )
 
     # Top view ordinate dimensions
     tx, ty = ir["offsets"]["top"]
+    tsc = float(ir["views"]["top"].get("scale", 1.0))
     for d in ir["ordinates"]["top_x"]:
-        ax = tx + d["anchor"]
-        lx = tx + d["label_pos"]
+        ax = tx + d["anchor"] * tsc
+        lx = tx + d["label_pos"] * tsc
         msp.add_line((ax, ty), (ax, ty - 9.0), dxfattribs={"layer": "DIM"})
         msp.add_line((ax, ty - 9.0), (lx, ty - 11.5), dxfattribs={"layer": "DIM"})
         msp.add_text(d["text"], dxfattribs={"layer": "DIM", "height": 2.6}).set_placement((lx, ty - 14.5))
 
     for d in ir["ordinates"]["top_y"]:
-        ay = ty + d["anchor"]
-        ly = ty + d["label_pos"]
+        ay = ty + d["anchor"] * tsc
+        ly = ty + d["label_pos"] * tsc
         msp.add_line((tx, ay), (tx - 9.0, ay), dxfattribs={"layer": "DIM"})
         msp.add_line((tx - 9.0, ay), (tx - 11.5, ly), dxfattribs={"layer": "DIM"})
         msp.add_text(d["text"], dxfattribs={"layer": "DIM", "height": 2.6}).set_placement((tx - 19.0, ly - 1.0))
@@ -201,8 +204,9 @@ def export_sheet_dxf(ir: Dict, out_path: str | Path) -> Path:
     # Hole callout tags on Top view
     if "top" in ir["views"] and "top" in ir["offsets"]:
         tx, ty = ir["offsets"]["top"]
+        tsc = float(ir["views"]["top"].get("scale", 1.0))
         for row in ir["hole_table"]:
-            hx, hy = tx + row["x"], ty + row["y"]
+            hx, hy = tx + row["x"] * tsc, ty + row["y"] * tsc
             msp.add_line((hx, hy), (hx + 4.5, hy + 4.5), dxfattribs={"layer": "DIM"})
             msp.add_text(row["tag"], dxfattribs={"layer": "TEXT", "height": 2.4}).set_placement((hx + 5.0, hy + 4.5))
 
@@ -234,15 +238,16 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
     # Views
     for vname, view in ir["views"].items():
         ox, oy = ir["offsets"][vname]
+        sc = float(view.get("scale", 1.0))
         # Hidden lines
         c.setStrokeColorRGB(0.55, 0.55, 0.55)
         c.setLineWidth(0.2 * mm)
         c.setDash(2.2 * mm, 1.4 * mm)
         for pl in view["hidden"]:
             p = c.beginPath()
-            p.moveTo((ox + pl[0][0]) * mm, (oy + pl[0][1]) * mm)
+            p.moveTo((ox + pl[0][0] * sc) * mm, (oy + pl[0][1] * sc) * mm)
             for x, y in pl[1:]:
-                p.lineTo((ox + x) * mm, (oy + y) * mm)
+                p.lineTo((ox + x * sc) * mm, (oy + y * sc) * mm)
             c.drawPath(p)
 
         # Visible lines
@@ -251,13 +256,14 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
         c.setLineWidth(0.35 * mm)
         for pl in view["visible"]:
             p = c.beginPath()
-            p.moveTo((ox + pl[0][0]) * mm, (oy + pl[0][1]) * mm)
+            p.moveTo((ox + pl[0][0] * sc) * mm, (oy + pl[0][1] * sc) * mm)
             for x, y in pl[1:]:
-                p.lineTo((ox + x) * mm, (oy + y) * mm)
+                p.lineTo((ox + x * sc) * mm, (oy + y * sc) * mm)
             c.drawPath(p)
 
         c.setFont("Helvetica-Bold", 8)
-        c.drawCentredString((ox + view["width"] / 2.0) * mm, (oy - 6.5) * mm, vname.upper())
+        label = vname.upper() if abs(sc - 1.0) < 1e-3 else f"{vname.upper()} ({sc:g}:1)"
+        c.drawCentredString((ox + (view["width"] * sc) / 2.0) * mm, (oy - 6.5) * mm, label)
 
     # Ordinate dimensions on Top view
     tx, ty = ir["offsets"]["top"]
@@ -265,14 +271,15 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
     c.setFillColorRGB(0.05, 0.45, 0.25)
     c.setLineWidth(0.18 * mm)
     c.setFont("Helvetica", 6.5)
+    tsc = float(ir["views"]["top"].get("scale", 1.0))
     for d in ir["ordinates"]["top_x"]:
-        ax, lx = tx + d["anchor"], tx + d["label_pos"]
+        ax, lx = tx + d["anchor"] * tsc, tx + d["label_pos"] * tsc
         c.line(ax * mm, ty * mm, ax * mm, (ty - 9.0) * mm)
         c.line(ax * mm, (ty - 9.0) * mm, lx * mm, (ty - 11.5) * mm)
         c.drawCentredString(lx * mm, (ty - 14.8) * mm, d["text"])
 
     for d in ir["ordinates"]["top_y"]:
-        ay, ly = ty + d["anchor"], ty + d["label_pos"]
+        ay, ly = ty + d["anchor"] * tsc, ty + d["label_pos"] * tsc
         c.line(tx * mm, ay * mm, (tx - 9.0) * mm, ay * mm)
         c.line((tx - 9.0) * mm, ay * mm, (tx - 11.5) * mm, ly * mm)
         c.drawRightString((tx - 12.8) * mm, (ly - 1.0) * mm, d["text"])
@@ -295,8 +302,9 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
         c.setFillColorRGB(0.05, 0.45, 0.25)
         c.setLineWidth(0.18 * mm)
         c.setFont("Helvetica-Bold", 6.5)
+        tsc = float(ir["views"]["top"].get("scale", 1.0))
         for row in ir["hole_table"]:
-            hx, hy = tx + row["x"], ty + row["y"]
+            hx, hy = tx + row["x"] * tsc, ty + row["y"] * tsc
             c.line(hx * mm, hy * mm, (hx + 4.5) * mm, (hy + 4.5) * mm)
             c.drawString((hx + 5.0) * mm, (hy + 4.5) * mm, row["tag"])
 
