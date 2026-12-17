@@ -220,6 +220,14 @@ def export_sheet_dxf(ir: Dict, out_path: str | Path) -> Path:
     msp.add_text(f"MATL: {tb.get('material', 'TBD')}  |  FIN: {tb.get('finish', 'TBD')}", dxfattribs={"layer": "TEXT", "height": 2.2}).set_placement((tb_x + 4, tb_y + 10.5))
     msp.add_text(f"REV: {tb.get('revision', 'A')}  |  BY: {tb.get('author', '')}  |  MM  |  3RD ANGLE", dxfattribs={"layer": "TEXT", "height": 2.0}).set_placement((tb_x + 4, tb_y + 4.5))
 
+    # Custom user-added measurements
+    for cd in ir.get("custom_dims", []):
+        x1, y1 = cd["x1"], cd["y1"]
+        x2, y2 = cd["x2"], cd["y2"]
+        mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+        msp.add_line((x1, y1), (x2, y2), dxfattribs={"layer": "DIM"})
+        msp.add_text(f"{cd['value']:.1f}", dxfattribs={"layer": "DIM", "height": 2.6}).set_placement((mx, my + 1.5))
+
     out = Path(out_path)
     doc.saveas(str(out))
     return out
@@ -322,6 +330,18 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
     c.setFont("Helvetica", 6.8)
     c.drawString((tb_x + 4) * mm, (tb_y + 10.5) * mm, f"MATL: {tb.get('material', 'TBD')}   |   FIN: {tb.get('finish', 'TBD')}")
     c.drawString((tb_x + 4) * mm, (tb_y + 4.8) * mm, f"REV: {tb.get('revision', 'A')}   |   BY: {tb.get('author', '')}   |   UNITS: MM   |   3RD ANGLE")
+
+    # Custom user-added measurements
+    if ir.get("custom_dims"):
+        c.setStrokeColorRGB(0.15, 0.39, 0.92)
+        c.setFillColorRGB(0.15, 0.39, 0.92)
+        c.setLineWidth(0.22 * mm)
+        c.setFont("Helvetica-Bold", 6.8)
+        for cd in ir.get("custom_dims", []):
+            x1, y1, x2, y2 = cd["x1"], cd["y1"], cd["x2"], cd["y2"]
+            mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+            c.line(x1 * mm, y1 * mm, x2 * mm, y2 * mm)
+            c.drawCentredString(mx * mm, (my + 1.8) * mm, f"{cd['value']:.1f} mm")
 
     c.showPage()
     c.save()

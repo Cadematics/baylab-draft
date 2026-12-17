@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import ModelViewer3D from "./ModelViewer3D";
 
 const API_BASE = "http://localhost:8000";
 const ALL_VIEWS = ["top", "bottom", "front", "back", "left", "right", "iso"];
@@ -17,6 +18,9 @@ export default function App() {
   const [panStart, setPanStart] = useState(null);
   // contextMenu: { x, y, kind: 'view'|'ord', name?, rail?, idx? } | null
   const [contextMenu, setContextMenu] = useState(null);
+  const [viewMode, setViewMode] = useState("2d"); // "2d" | "3d"
+  const [measureMode, setMeasureMode] = useState(false);
+  const [measureStart, setMeasureStart] = useState(null);
   const svgRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -164,6 +168,38 @@ export default function App() {
     setContextMenu({ x: e.clientX, y: e.clientY, ...payload });
   }
 
+  function removeCustomDim(idx) {
+    setIr((prev) => ({
+      ...prev,
+      custom_dims: (prev.custom_dims || []).filter((_, i) => i !== idx),
+    }));
+  }
+
+  function handleSvgMeasureClick(e) {
+    if (!measureMode || !svgRef.current || !ir) return;
+    e.stopPropagation();
+    const pt = getSvgPoint(e.clientX, e.clientY);
+    const xMm = Number(pt.x.toFixed(2));
+    const yMm = Number((sh - pt.y).toFixed(2));
+    if (!measureStart) {
+      setMeasureStart({ x: xMm, y: yMm });
+      return;
+    }
+    const dist = Math.hypot(xMm - measureStart.x, yMm - measureStart.y);
+    const newDim = {
+      x1: measureStart.x,
+      y1: measureStart.y,
+      x2: xMm,
+      y2: yMm,
+      value: Number(dist.toFixed(2)),
+    };
+    setIr((prev) => ({
+      ...prev,
+      custom_dims: [...(prev.custom_dims || []), newDim],
+    }));
+    setMeasureStart(null);
+  }
+
   function handleMenuAction(action) {
     if (!contextMenu) return;
     if (contextMenu.kind === "view") {
@@ -272,7 +308,7 @@ export default function App() {
     <div
       className="app"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === "Escape") setContextMenu(null); }}
+      onKeyDown={(e) => { if (e.key === "Escape") { setContextMenu(null); setMeasureMode(false); setMeasureStart(null); } }}
       onClick={() => contextMenu && setContextMenu(null)}
       onPointerMove={handlePointerMove}
       onPointerUp={() => { setDragState(null); setPanStart(null); }}
@@ -284,6 +320,23 @@ export default function App() {
           {ir && <span className="status-pill">A3 · MM · {activeViews.length} VIEWS</span>}
         </div>
         <div className="actions">
+          {ir && (
+            <>
+              <div className="mode-tabs">
+                <button className={viewMode === "2d" ? "active" : ""} onClick={() => setViewMode("2d")}>2D Sheet</button>
+                <button className={viewMode === "3d" ? "active" : ""} onClick={() => { setViewMode("3d"); setMeasureMode(false); setMeasureStart(null); }}>3D View</button>
+              </div>
+              {viewMode === "2d" && (
+                <button
+                  className={`btn btn-measure ${measureMode ? "active" : ""}`}
+                  onClick={() => { setMeasureMode((v) => !v); setMeasureStart(null); }}
+                  title="Click two points on the sheet to add a linear measurement"
+                >
+                  {measureMode ? (measureStart ? "Click 2nd point…" : "Measuring (Esc)") : "+ Measure"}
+                </button>
+              )}
+            </>
+          )}
           <button className="btn" disabled={!ir} onClick={() => exportFile("dxf")}>
             Export DXF
           </button>
@@ -425,16 +478,18 @@ export default function App() {
         </aside>
 
         <main
-          className={`canvas-wrap ${panStart ? "panning" : ""}`}
+          className={`canvas-wrap ${panStart ? "panning" : ""} ${measureMode ? "measuring" : ""}`}
           onWheel={handleWheel}
           onPointerDown={handleCanvasPointerDown}
         >
-          {ir ? (
+          {ir && viewMode === "3d" ? (
+            <ModelViewer3D stlUrl={`${API_BASE}/api/jobs/${jobId}/model.stl`} />
+          ) : ir ? (
             <div
               className="sheet-stage"
               style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
             >
-            <svg ref={svgRef} className="sheet-svg" viewBox={`0 0 ${sw} ${sh}`}>
+            <svg ref={svgRef} className="sheet-svg" viewBox={`0 0 ${sw} ${sh}`} onClick={handleSvgMeasureClick}>
               {/* Border */}
               <rect x={m} y={m} width={sw - 2 * m} height={sh - 2 * m} fill="#fff" stroke="#111" strokeWidth="0.6" />
 
@@ -582,6 +637,30 @@ export default function App() {
                 ))}
               </g>
 
+              {/* Custom Measurements */}
+              {(ir.custom_dims || []).map((cd, idx) => {
+                const mx = (cd.x1 + cd.x2) / 2;
+                const my = (cd.y1 + cd.y2) / 2;
+                return (
+                  <g
+                    key={`cd-${idx}`}
+                    style={{ cursor: "pointer" }}
+                    onClick={(e) => { if (!measureMode) { e.stopPropagation(); removeCustomDim(idx); } }}
+                    title="Click to remove measurement"
+                  >
+                    <line x1={cd.x1} y1={flipY(cd.y1)} x2={cd.x2} y2={flipY(cd.y2)} stroke="#2563eb" strokeWidth="0.4" />
+                    <circle cx={cd.x1} cy={flipY(cd.y1)} r="0.9" fill="#2563eb" />
+                    <circle cx={cd.x2} cy={flipY(cd.y2)} r="0.9" fill="#2563eb" />
+                    <text x={mx} y={flipY(my + 2.0)} fontSize="2.8" fontWeight="700" textAnchor="middle" fill="#2563eb">
+                      {cd.value.toFixed(1)} mm
+                    </text>
+                  </g>
+                );
+              })}
+              {measureStart && (
+                <circle cx={measureStart.x} cy={flipY(measureStart.y)} r="1.2" fill="#2563eb" />
+              )}
+
               {/* Editable Title Block */}
               <g>
                 <rect x={sw - m - 115} y={flipY(m + 32)} width="115" height="32" fill="none" stroke="#111" strokeWidth="0.45" />
@@ -603,7 +682,7 @@ export default function App() {
           ) : (
             <div className="hint">Drop a <strong>.STEP</strong> file on the left to generate a drawing.</div>
           )}
-          {ir && (
+          {ir && viewMode === "2d" && (
             <div className="zoom-dock" onPointerDown={(e) => e.stopPropagation()}>
               <button onClick={() => setZoom((z) => Number(Math.max(0.25, z - 0.25).toFixed(2)))} title="Zoom out">−</button>
               <span className="zoom-readout">{Math.round(zoom * 100)}%</span>

@@ -127,3 +127,28 @@ def add_view(job_id: str, view_name: str):
     cam_dir, x_dir = VIEW_SPECS[view_name]
     view_data = project_view(shape, view_name, cam_dir, x_dir)
     return {"view_name": view_name, "view": view_data}
+
+
+def _ensure_model_stl(job_dir: Path) -> Path:
+    stl_path = job_dir / "model.stl"
+    if stl_path.exists():
+        return stl_path
+    step_files = [f for f in job_dir.iterdir() if f.is_file() and f.suffix.lower() in (".step", ".stp")]
+    if not step_files:
+        raise HTTPException(status_code=404, detail="STEP file missing for job.")
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.StlAPI import StlAPI_Writer
+    shape = align_to_canonical_z(load_and_heal_step(step_files[0]))
+    BRepMesh_IncrementalMesh(shape.wrapped, 0.25, False, 0.5, True)
+    writer = StlAPI_Writer()
+    writer.Write(shape.wrapped, str(stl_path))
+    return stl_path
+
+
+@app.get("/api/jobs/{job_id}/model.stl")
+def get_model_stl(job_id: str):
+    job_dir = JOBS_DIR / job_id
+    if not job_dir.exists():
+        raise HTTPException(status_code=404, detail="Job not found.")
+    stl_path = _ensure_model_stl(job_dir)
+    return FileResponse(stl_path, media_type="model/stl", filename=f"{job_id}.stl")
