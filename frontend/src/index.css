@@ -546,3 +546,14 @@ body {
 .canvas-wrap.measuring .sheet-svg {
   cursor: crosshair;
 }
+
+/* Smart Dimensioning hover highlight when Measure mode is active */
+.canvas-wrap.measuring .pickable-edge {
+  cursor: pointer;
+  pointer-events: stroke;
+  transition: stroke 0.08s ease, stroke-width 0.08s ease;
+}
+.canvas-wrap.measuring .pickable-edge:hover {
+  stroke: var(--accent-blue);
+  stroke-width: 1.4;
+}

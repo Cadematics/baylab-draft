@@ -168,6 +168,91 @@ export default function App() {
     setContextMenu({ x: e.clientX, y: e.clientY, ...payload });
   }
 
+  function classifyPolyline(pl) {
+    if (!pl || pl.length < 2) return null;
+    // Closed or multi-point curve -> check if circle
+    if (pl.length >= 6) {
+      const xs = pl.map((p) => p[0]);
+      const ys = pl.map((p) => p[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const rs = pl.map(([x, y]) => Math.hypot(x - cx, y - cy));
+      const rAvg = rs.reduce((a, b) => a + b, 0) / rs.length;
+      const maxDev = Math.max(...rs.map((r) => Math.abs(r - rAvg)));
+      if (rAvg > 0.5 && maxDev / rAvg < 0.08) {
+        return { kind: "circle", cx, cy, r: rAvg };
+      }
+    }
+    // Otherwise treat as line segment from first to last point
+    const [x1, y1] = pl[0];
+    const [x2, y2] = pl[pl.length - 1];
+    const dx = Math.abs(x2 - x1);
+    const dy = Math.abs(y2 - y1);
+    if (Math.hypot(dx, dy) < 0.2) return null;
+    return {
+      kind: dx >= dy ? "horizontal" : "vertical",
+      x1, y1, x2, y2,
+      value: dx >= dy ? dx : dy,
+    };
+  }
+
+  function handleEdgeMeasureClick(e, pl, ox, oy, sc) {
+    if (!measureMode) return;
+    e.stopPropagation();
+    const feat = classifyPolyline(pl);
+    if (!feat) return;
+
+    let newDim;
+    if (feat.kind === "circle") {
+      const cx = ox + feat.cx * sc;
+      const cy = oy + feat.cy * sc;
+      const rSheet = feat.r * sc;
+      // Leader exits at 45 degrees
+      const ex = cx + rSheet * 0.707;
+      const ey = cy + rSheet * 0.707;
+      newDim = {
+        kind: "radius",
+        x1: Number(cx.toFixed(2)),
+        y1: Number(cy.toFixed(2)),
+        x2: Number((ex + 8).toFixed(2)),
+        y2: Number((ey + 8).toFixed(2)),
+        value: Number(feat.r.toFixed(2)),
+        label: `R${feat.r.toFixed(1)}`,
+      };
+    } else if (feat.kind === "horizontal") {
+      const sx1 = ox + feat.x1 * sc;
+      const sx2 = ox + feat.x2 * sc;
+      const sy = oy + Math.min(feat.y1, feat.y2) * sc - 10;
+      newDim = {
+        kind: "horizontal",
+        x1: Number(sx1.toFixed(2)),
+        y1: Number(sy.toFixed(2)),
+        x2: Number(sx2.toFixed(2)),
+        y2: Number(sy.toFixed(2)),
+        value: Number(feat.value.toFixed(2)),
+        label: `${feat.value.toFixed(1)}`,
+      };
+    } else {
+      const sy1 = oy + feat.y1 * sc;
+      const sy2 = oy + feat.y2 * sc;
+      const sx = ox + Math.max(feat.x1, feat.x2) * sc + 10;
+      newDim = {
+        kind: "vertical",
+        x1: Number(sx.toFixed(2)),
+        y1: Number(sy1.toFixed(2)),
+        x2: Number(sx.toFixed(2)),
+        y2: Number(sy2.toFixed(2)),
+        value: Number(feat.value.toFixed(2)),
+        label: `${feat.value.toFixed(1)}`,
+      };
+    }
+
+    setIr((prev) => ({
+      ...prev,
+      custom_dims: [...(prev.custom_dims || []), newDim],
+    }));
+  }
+
   function removeCustomDim(idx) {
     setIr((prev) => ({
       ...prev,
@@ -330,7 +415,7 @@ export default function App() {
                 <button
                   className={`btn btn-measure ${measureMode ? "active" : ""}`}
                   onClick={() => { setMeasureMode((v) => !v); setMeasureStart(null); }}
-                  title="Click two points on the sheet to add a linear measurement"
+                  title="Click a circle for Radius (R), a line for H/V dimension, or click two points"
                 >
                   {measureMode ? (measureStart ? "Click 2nd point…" : "Measuring (Esc)") : "+ Measure"}
                 </button>
@@ -503,7 +588,7 @@ export default function App() {
                     className="view-group"
                     onContextMenu={(e) => openContextMenu(e, { kind: "view", name: vname })}
                     onPointerDown={(e) => {
-                      if (e.button === 2) return;
+                      if (e.button === 2 || measureMode) return;
                       e.stopPropagation();
                       const pt = getSvgPoint(e.clientX, e.clientY);
                       setDragState({
@@ -534,10 +619,12 @@ export default function App() {
                     {view.visible.map((pl, idx) => (
                       <polyline
                         key={`v-${idx}`}
+                        className="pickable-edge"
                         points={pl.map(([x, y]) => `${ox + x * sc},${flipY(oy + y * sc)}`).join(" ")}
                         fill="none"
                         stroke="#111827"
                         strokeWidth="0.45"
+                        onClick={(e) => handleEdgeMeasureClick(e, pl, ox, oy, sc)}
                       />
                     ))}
                     <text
@@ -652,7 +739,7 @@ export default function App() {
                     <circle cx={cd.x1} cy={flipY(cd.y1)} r="0.9" fill="#2563eb" />
                     <circle cx={cd.x2} cy={flipY(cd.y2)} r="0.9" fill="#2563eb" />
                     <text x={mx} y={flipY(my + 2.0)} fontSize="2.8" fontWeight="700" textAnchor="middle" fill="#2563eb">
-                      {cd.value.toFixed(1)} mm
+                      {cd.label || `${cd.value.toFixed(1)} mm`}
                     </text>
                   </g>
                 );

@@ -226,7 +226,7 @@ def export_sheet_dxf(ir: Dict, out_path: str | Path) -> Path:
         x2, y2 = cd["x2"], cd["y2"]
         mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
         msp.add_line((x1, y1), (x2, y2), dxfattribs={"layer": "DIM"})
-        msp.add_text(f"{cd['value']:.1f}", dxfattribs={"layer": "DIM", "height": 2.6}).set_placement((mx, my + 1.5))
+        msp.add_text(cd.get("label", f"{cd['value']:.1f}"), dxfattribs={"layer": "DIM", "height": 2.6}).set_placement((mx, my + 1.5))
 
     out = Path(out_path)
     doc.saveas(str(out))
@@ -341,7 +341,7 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
             x1, y1, x2, y2 = cd["x1"], cd["y1"], cd["x2"], cd["y2"]
             mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
             c.line(x1 * mm, y1 * mm, x2 * mm, y2 * mm)
-            c.drawCentredString(mx * mm, (my + 1.8) * mm, f"{cd['value']:.1f} mm")
+            c.drawCentredString(mx * mm, (my + 1.8) * mm, cd.get("label", f"{cd['value']:.1f} mm"))
 
     c.showPage()
     c.save()
