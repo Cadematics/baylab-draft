@@ -1,0 +1,61 @@
+[
+  {
+    "file": "01_plate_through_holes.step",
+    "bbox_sorted_mm": [
+      10.0,
+      80.0,
+      120.0
+    ],
+    "through_holes": 4,
+    "blind_holes": 0,
+    "counterbores": 0,
+    "slots": 0,
+    "hole_diameter_mm": 6.6,
+    "off_axis": false
+  },
+  {
+    "file": "02_l_bracket_cbore.step",
+    "bbox_sorted_mm": [
+      50.0,
+      60.0,
+      100.0
+    ],
+    "through_holes": 0,
+    "blind_holes": 0,
+    "counterbores": 2,
+    "slots": 0,
+    "hole_diameter_mm": 6.6,
+    "counterbore_diameter_mm": 11.0,
+    "off_axis": false
+  },
+  {
+    "file": "03_plate_slots_blind.step",
+    "bbox_sorted_mm": [
+      12.0,
+      100.0,
+      150.0
+    ],
+    "through_holes": 0,
+    "blind_holes": 2,
+    "counterbores": 0,
+    "slots": 2,
+    "blind_diameter_mm": 8.0,
+    "blind_depth_mm": 6.0,
+    "slot_width_mm": 8.0,
+    "off_axis": false
+  },
+  {
+    "file": "04_rotated_plate.step",
+    "bbox_sorted_mm": [
+      10.0,
+      80.0,
+      120.0
+    ],
+    "through_holes": 4,
+    "blind_holes": 0,
+    "counterbores": 0,
+    "slots": 0,
+    "hole_diameter_mm": 6.6,
+    "off_axis": true
+  }
+]

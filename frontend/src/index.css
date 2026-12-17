@@ -1,0 +1,54 @@
+:root {
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  color: #111827;
+  background-color: #f3f4f6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.app { display: flex; flex-direction: column; height: 100vh; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px; background: #111827; color: #fff;
+}
+.topbar h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 0.3px; }
+.topbar .actions { display: flex; gap: 10px; align-items: center; }
+.btn {
+  padding: 7px 14px; border-radius: 6px; border: 1px solid #d1d5db;
+  background: #fff; color: #111827; font-size: 13px; font-weight: 500;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) { background: #f9fafb; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+.workspace { display: flex; flex: 1; overflow: hidden; }
+.sidebar {
+  width: 290px; background: #fff; border-right: 1px solid #e5e7eb;
+  padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
+}
+.dropzone {
+  border: 2px dashed #cbd5e1; border-radius: 8px; padding: 18px 12px;
+  text-align: center; background: #f8fafc; cursor: pointer; font-size: 13px; color: #475569;
+}
+.dropzone:hover { border-color: #2563eb; background: #eff6ff; }
+.section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #6b7280; margin: 0 0 8px; }
+.dim-list { display: flex; flex-direction: column; gap: 6px; }
+.dim-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 8px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 12px;
+}
+.dim-item button {
+  border: none; background: transparent; color: #dc2626; cursor: pointer; font-weight: 700;
+}
+.canvas-wrap {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 20px; overflow: auto;
+}
+.sheet-svg {
+  background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+  max-width: 100%; max-height: 100%; width: auto; height: auto;
+}
+.ord-label { cursor: grab; user-select: none; }
+.ord-label:active { cursor: grabbing; }
+.error { color: #dc2626; font-size: 12px; background: #fef2f2; padding: 8px; border-radius: 6px; }
+.hint { font-size: 12px; color: #6b7280; line-height: 1.4; }
