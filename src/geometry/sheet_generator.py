@@ -108,6 +108,14 @@ def build_sheet_ir(step_path: str | Path) -> Dict:
 
     return {
         "file": Path(step_path).name,
+        "title_block": {
+            "company": "BAYLABTECH LLC",
+            "part_name": Path(step_path).name,
+            "material": "6061-T6 AL",
+            "finish": "AS MACHINED",
+            "revision": "A",
+            "author": "Baylabtech",
+        },
         "sheet": {"name": "A3", "width_mm": SHEET_W, "height_mm": SHEET_H, "margin_mm": MARGIN},
         "bbox_mm": bbox,
         "offsets": offsets,
@@ -190,13 +198,23 @@ def export_sheet_dxf(ir: Dict, out_path: str | Path) -> Path:
         line = f"{row['tag']:<4} X:{row['x']:<6.1f} Y:{row['y']:<6.1f} {row['callout']}"
         msp.add_text(line, dxfattribs={"layer": "TEXT", "height": 2.4}).set_placement((tbl_x, y))
 
+    # Hole callout tags on Top view
+    if "top" in ir["views"] and "top" in ir["offsets"]:
+        tx, ty = ir["offsets"]["top"]
+        for row in ir["hole_table"]:
+            hx, hy = tx + row["x"], ty + row["y"]
+            msp.add_line((hx, hy), (hx + 4.5, hy + 4.5), dxfattribs={"layer": "DIM"})
+            msp.add_text(row["tag"], dxfattribs={"layer": "TEXT", "height": 2.4}).set_placement((hx + 5.0, hy + 4.5))
+
     # Title block (bottom right)
-    tb_x, tb_y, tb_w, tb_h = sw - m - 115.0, m, 115.0, 28.0
+    tb = ir.get("title_block", {})
+    tb_x, tb_y, tb_w, tb_h = sw - m - 115.0, m, 115.0, 32.0
     msp.add_lwpolyline([(tb_x, tb_y), (tb_x + tb_w, tb_y), (tb_x + tb_w, tb_y + tb_h),
                         (tb_x, tb_y + tb_h), (tb_x, tb_y)], dxfattribs={"layer": "TITLEBLOCK"})
-    msp.add_text("BAYLABTECH LLC", dxfattribs={"layer": "TEXT", "height": 3.6}).set_placement((tb_x + 4, tb_y + 20))
-    msp.add_text(f"PART: {ir['file']}", dxfattribs={"layer": "TEXT", "height": 2.6}).set_placement((tb_x + 4, tb_y + 12))
-    msp.add_text("UNITS: MM | PROJECTION: 3RD ANGLE", dxfattribs={"layer": "TEXT", "height": 2.2}).set_placement((tb_x + 4, tb_y + 5))
+    msp.add_text(tb.get("company", "BAYLABTECH LLC"), dxfattribs={"layer": "TEXT", "height": 3.6}).set_placement((tb_x + 4, tb_y + 24))
+    msp.add_text(f"PART: {tb.get('part_name', ir['file'])}", dxfattribs={"layer": "TEXT", "height": 2.5}).set_placement((tb_x + 4, tb_y + 16.5))
+    msp.add_text(f"MATL: {tb.get('material', 'TBD')}  |  FIN: {tb.get('finish', 'TBD')}", dxfattribs={"layer": "TEXT", "height": 2.2}).set_placement((tb_x + 4, tb_y + 10.5))
+    msp.add_text(f"REV: {tb.get('revision', 'A')}  |  BY: {tb.get('author', '')}  |  MM  |  3RD ANGLE", dxfattribs={"layer": "TEXT", "height": 2.0}).set_placement((tb_x + 4, tb_y + 4.5))
 
     out = Path(out_path)
     doc.saveas(str(out))
@@ -270,16 +288,32 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
         y = tbl_y - idx * 6.5
         c.drawString(tbl_x * mm, y * mm, f"{row['tag']}   X: {row['x']:.1f}   Y: {row['y']:.1f}   {row['callout']}")
 
+    # Hole callout tags on Top view
+    if "top" in ir["views"] and "top" in ir["offsets"]:
+        tx, ty = ir["offsets"]["top"]
+        c.setStrokeColorRGB(0.05, 0.45, 0.25)
+        c.setFillColorRGB(0.05, 0.45, 0.25)
+        c.setLineWidth(0.18 * mm)
+        c.setFont("Helvetica-Bold", 6.5)
+        for row in ir["hole_table"]:
+            hx, hy = tx + row["x"], ty + row["y"]
+            c.line(hx * mm, hy * mm, (hx + 4.5) * mm, (hy + 4.5) * mm)
+            c.drawString((hx + 5.0) * mm, (hy + 4.5) * mm, row["tag"])
+
     # Title block
-    tb_x, tb_y, tb_w, tb_h = sw - m - 115.0, m, 115.0, 28.0
+    tb = ir.get("title_block", {})
+    c.setFillColorRGB(0.1, 0.1, 0.1)
+    c.setStrokeColorRGB(0.1, 0.1, 0.1)
+    tb_x, tb_y, tb_w, tb_h = sw - m - 115.0, m, 115.0, 32.0
     c.setLineWidth(0.35 * mm)
     c.rect(tb_x * mm, tb_y * mm, tb_w * mm, tb_h * mm)
     c.setFont("Helvetica-Bold", 10)
-    c.drawString((tb_x + 4) * mm, (tb_y + 19) * mm, "BAYLABTECH LLC")
-    c.setFont("Helvetica", 8)
-    c.drawString((tb_x + 4) * mm, (tb_y + 11.5) * mm, f"PART: {ir['file']}")
-    c.setFont("Helvetica", 7)
-    c.drawString((tb_x + 4) * mm, (tb_y + 5) * mm, "UNITS: MM  |  PROJECTION: 3RD ANGLE  |  SHEET: A3")
+    c.drawString((tb_x + 4) * mm, (tb_y + 23.5) * mm, tb.get("company", "BAYLABTECH LLC"))
+    c.setFont("Helvetica", 7.8)
+    c.drawString((tb_x + 4) * mm, (tb_y + 16.5) * mm, f"PART: {tb.get('part_name', ir['file'])}")
+    c.setFont("Helvetica", 6.8)
+    c.drawString((tb_x + 4) * mm, (tb_y + 10.5) * mm, f"MATL: {tb.get('material', 'TBD')}   |   FIN: {tb.get('finish', 'TBD')}")
+    c.drawString((tb_x + 4) * mm, (tb_y + 4.8) * mm, f"REV: {tb.get('revision', 'A')}   |   BY: {tb.get('author', '')}   |   UNITS: MM   |   3RD ANGLE")
 
     c.showPage()
     c.save()

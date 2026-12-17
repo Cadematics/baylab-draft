@@ -60,3 +60,11 @@ body { margin: 0; }
 .ord-label:active { cursor: grabbing; }
 .error { color: #dc2626; font-size: 12px; background: #fef2f2; padding: 8px; border-radius: 6px; }
 .hint { font-size: 12px; color: #6b7280; line-height: 1.4; }
+
+.tb-grid { display: flex; flex-direction: column; gap: 6px; }
+.tb-field { display: flex; flex-direction: column; gap: 2px; }
+.tb-field label { font-size: 10px; font-weight: 600; color: #6b7280; text-transform: uppercase; }
+.tb-field input {
+  padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 5px; font-size: 12px;
+}
+.tb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

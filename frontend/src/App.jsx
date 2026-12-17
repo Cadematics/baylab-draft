@@ -9,14 +9,22 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [addingView, setAddingView] = useState(false);
   const [selectedNewView, setSelectedNewView] = useState("");
+  const [showHoleTags, setShowHoleTags] = useState(true);
   const [error, setError] = useState("");
-  // dragState: { kind: 'ord', rail, idx } OR { kind: 'view', name, startOffset, startCursor }
   const [dragState, setDragState] = useState(null);
   const svgRef = useRef(null);
   const fileInputRef = useRef(null);
 
   const activeViews = ir ? Object.keys(ir.views) : [];
   const availableToAdd = ALL_VIEWS.filter((v) => !activeViews.includes(v));
+  const tb = ir?.title_block ?? {
+    company: "BAYLABTECH LLC",
+    part_name: ir?.file ?? "",
+    material: "6061-T6 AL",
+    finish: "AS MACHINED",
+    revision: "A",
+    author: "Baylabtech",
+  };
 
   function getSvgPoint(clientX, clientY) {
     const svg = svgRef.current;
@@ -24,6 +32,13 @@ export default function App() {
     pt.x = clientX;
     pt.y = clientY;
     return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  function updateTitleBlock(field, value) {
+    setIr((prev) => ({
+      ...prev,
+      title_block: { ...(prev.title_block || tb), [field]: value },
+    }));
   }
 
   async function uploadStep(file) {
@@ -66,7 +81,6 @@ export default function App() {
       setIr((prev) => ({
         ...prev,
         views: { ...prev.views, [vname]: data.view },
-        // Drop newly added view in an open central spot so user can drag it into place
         offsets: { ...prev.offsets, [vname]: [140, 140] },
       }));
       setSelectedNewView("");
@@ -101,7 +115,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${ir.file.replace(/\.(step|stp)$/i, "")}.${fmt}`;
+      a.download = `${(tb.part_name || ir.file).replace(/\.(step|stp)$/i, "")}.${fmt}`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -196,16 +210,49 @@ export default function App() {
           {ir ? (
             <>
               <div>
-                <p className="section-title">Part Info</p>
-                <div className="hint">
-                  <strong>{ir.file}</strong><br />
-                  {ir.bbox_mm.x.toFixed(1)} × {ir.bbox_mm.y.toFixed(1)} × {ir.bbox_mm.z.toFixed(1)} mm<br />
-                  Features in Hole Table: {ir.hole_table.length}
+                <p className="section-title">Title Block</p>
+                <div className="tb-grid">
+                  <div className="tb-field">
+                    <label>Company</label>
+                    <input value={tb.company} onChange={(e) => updateTitleBlock("company", e.target.value)} />
+                  </div>
+                  <div className="tb-field">
+                    <label>Part Name</label>
+                    <input value={tb.part_name} onChange={(e) => updateTitleBlock("part_name", e.target.value)} />
+                  </div>
+                  <div className="tb-row">
+                    <div className="tb-field">
+                      <label>Material</label>
+                      <input value={tb.material} onChange={(e) => updateTitleBlock("material", e.target.value)} />
+                    </div>
+                    <div className="tb-field">
+                      <label>Finish</label>
+                      <input value={tb.finish} onChange={(e) => updateTitleBlock("finish", e.target.value)} />
+                    </div>
+                  </div>
+                  <div className="tb-row">
+                    <div className="tb-field">
+                      <label>Revision</label>
+                      <input value={tb.revision} onChange={(e) => updateTitleBlock("revision", e.target.value)} />
+                    </div>
+                    <div className="tb-field">
+                      <label>Author</label>
+                      <input value={tb.author} onChange={(e) => updateTitleBlock("author", e.target.value)} />
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div>
-                <p className="section-title">Views (Drag any view on sheet)</p>
+                <p className="section-title">Views (Drag on sheet)</p>
+                <label className="hint" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={showHoleTags}
+                    onChange={(e) => setShowHoleTags(e.target.checked)}
+                  />
+                  Show Hole Callout Tags (A1, A2...) on Top
+                </label>
                 <div className="dim-list">
                   {activeViews.map((vname) => (
                     <div className="dim-item" key={vname}>
@@ -263,7 +310,7 @@ export default function App() {
             </>
           ) : (
             <p className="hint">
-              Upload a part from <code>fixtures/step/</code> to drag views, add/delete projections, adjust ordinate labels, and export updated DXF/PDF sheets.
+              Upload a part from <code>fixtures/step/</code> to edit the title block, toggle hole callout tags, drag views, add/delete projections, and export DXF/PDF sheets.
             </p>
           )}
         </aside>
@@ -332,6 +379,21 @@ export default function App() {
                 );
               })}
 
+              {/* Hole Callout Tags on Top View */}
+              {showHoleTags && ir.views.top && ir.offsets.top && ir.hole_table.map((row) => {
+                const [tx, ty] = ir.offsets.top;
+                const hx = tx + row.x;
+                const hy = ty + row.y;
+                return (
+                  <g key={`tag-${row.tag}`} style={{ pointerEvents: "none" }}>
+                    <line x1={hx} y1={flipY(hy)} x2={hx + 4.5} y2={flipY(hy + 4.5)} stroke="#047857" strokeWidth="0.25" />
+                    <text x={hx + 5.0} y={flipY(hy + 4.5)} fontSize="2.7" fontWeight="700" fill="#047857">
+                      {row.tag}
+                    </text>
+                  </g>
+                );
+              })}
+
               {/* Ordinate X & Y dimensions anchored to Top view */}
               {ir.views.top && ir.offsets.top && (
                 <>
@@ -393,17 +455,20 @@ export default function App() {
                 ))}
               </g>
 
-              {/* Title Block */}
+              {/* Editable Title Block */}
               <g>
-                <rect x={sw - m - 115} y={flipY(m + 28)} width="115" height="28" fill="none" stroke="#111" strokeWidth="0.45" />
-                <text x={sw - m - 111} y={flipY(m + 19)} fontSize="3.8" fontWeight="700" fill="#111">
-                  BAYLABTECH LLC
+                <rect x={sw - m - 115} y={flipY(m + 32)} width="115" height="32" fill="none" stroke="#111" strokeWidth="0.45" />
+                <text x={sw - m - 111} y={flipY(m + 23.5)} fontSize="3.8" fontWeight="700" fill="#111">
+                  {tb.company}
                 </text>
-                <text x={sw - m - 111} y={flipY(m + 11.5)} fontSize="2.8" fill="#111">
-                  {`PART: ${ir.file}`}
+                <text x={sw - m - 111} y={flipY(m + 16.5)} fontSize="2.8" fill="#111">
+                  {`PART: ${tb.part_name}`}
                 </text>
-                <text x={sw - m - 111} y={flipY(m + 5)} fontSize="2.4" fill="#374151">
-                  UNITS: MM  |  PROJECTION: 3RD ANGLE  |  SHEET: A3
+                <text x={sw - m - 111} y={flipY(m + 10.5)} fontSize="2.4" fill="#374151">
+                  {`MATL: ${tb.material}   |   FIN: ${tb.finish}`}
+                </text>
+                <text x={sw - m - 111} y={flipY(m + 4.8)} fontSize="2.2" fill="#374151">
+                  {`REV: ${tb.revision}   |   BY: ${tb.author}   |   UNITS: MM   |   3RD ANGLE`}
                 </text>
               </g>
             </svg>
