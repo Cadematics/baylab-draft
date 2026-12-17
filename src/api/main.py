@@ -8,6 +8,8 @@ from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from src.geometry.feature_extractor import align_to_canonical_z, load_and_heal_step
+from src.geometry.hlr_projector import VIEW_SPECS, project_view
 from src.geometry.sheet_generator import (
     build_sheet_ir,
     export_sheet_dxf,
@@ -99,3 +101,29 @@ def export_drawing(
     out_path = job_dir / "drawing_export.pdf"
     export_sheet_pdf(ir, out_path)
     return FileResponse(out_path, media_type="application/pdf", filename=f"{job_id}.pdf")
+
+
+@app.get("/api/views/available")
+def list_available_views():
+    return {"views": list(VIEW_SPECS.keys())}
+
+
+@app.post("/api/jobs/{job_id}/views/{view_name}")
+def add_view(job_id: str, view_name: str):
+    if view_name not in VIEW_SPECS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown view '{view_name}'. Available: {list(VIEW_SPECS.keys())}",
+        )
+    job_dir = JOBS_DIR / job_id
+    if not job_dir.exists():
+        raise HTTPException(status_code=404, detail="Job not found.")
+
+    step_files = list(job_dir.glob("*.step")) + list(job_dir.glob("*.stp"))
+    if not step_files:
+        raise HTTPException(status_code=404, detail="STEP file missing for job.")
+
+    shape = align_to_canonical_z(load_and_heal_step(step_files[0]))
+    cam_dir, x_dir = VIEW_SPECS[view_name]
+    view_data = project_view(shape, view_name, cam_dir, x_dir)
+    return {"view_name": view_name, "view": view_data}

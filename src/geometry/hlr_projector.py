@@ -16,13 +16,18 @@ from OCP.TopoDS import TopoDS
 
 from src.geometry.feature_extractor import load_and_heal_step, align_to_canonical_z
 
-# Standard Third-Angle Projection directions: (camera_dir, x_dir)
+# All standard projection directions: (camera_dir, x_dir)
 VIEW_SPECS = {
-    "top":   ((0.0, 0.0, 1.0),  (1.0, 0.0, 0.0)),
-    "front": ((0.0, -1.0, 0.0), (1.0, 0.0, 0.0)),
-    "right": ((1.0, 0.0, 0.0),  (0.0, 1.0, 0.0)),
-    "iso":   ((1.0, -1.0, 1.0), (1.0, 1.0, 0.0)),
+    "top":    ((0.0, 0.0, 1.0),   (1.0, 0.0, 0.0)),
+    "bottom": ((0.0, 0.0, -1.0),  (1.0, 0.0, 0.0)),
+    "front":  ((0.0, -1.0, 0.0),  (1.0, 0.0, 0.0)),
+    "back":   ((0.0, 1.0, 0.0),   (-1.0, 0.0, 0.0)),
+    "right":  ((1.0, 0.0, 0.0),   (0.0, 1.0, 0.0)),
+    "left":   ((-1.0, 0.0, 0.0),  (0.0, -1.0, 0.0)),
+    "iso":    ((1.0, -1.0, 1.0),  (1.0, 1.0, 0.0)),
 }
+
+DEFAULT_VIEWS = ["top", "front", "right", "iso"]
 
 
 def _extract_polylines(compound, deflection: float = 0.05) -> List[List[Tuple[float, float]]]:
@@ -100,7 +105,8 @@ def project_view(shape, view_name: str, cam_dir, x_dir) -> Dict:
 def generate_drawing_ir(step_path: str | Path) -> Dict:
     shape = align_to_canonical_z(load_and_heal_step(step_path))
     views = {}
-    for name, (cam_dir, x_dir) in VIEW_SPECS.items():
+    for name in DEFAULT_VIEWS:
+        cam_dir, x_dir = VIEW_SPECS[name]
         views[name] = project_view(shape, name, cam_dir, x_dir)
 
     return {

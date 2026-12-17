@@ -21,9 +21,10 @@ body { margin: 0; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
 .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
 .workspace { display: flex; flex: 1; overflow: hidden; }
 .sidebar {
-  width: 290px; background: #fff; border-right: 1px solid #e5e7eb;
+  width: 300px; background: #fff; border-right: 1px solid #e5e7eb;
   padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
 }
 .dropzone {
@@ -40,6 +41,10 @@ body { margin: 0; }
 .dim-item button {
   border: none; background: transparent; color: #dc2626; cursor: pointer; font-weight: 700;
 }
+.add-view-row { display: flex; gap: 6px; margin-top: 8px; }
+.add-view-row select {
+  flex: 1; padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;
+}
 .canvas-wrap {
   flex: 1; display: flex; align-items: center; justify-content: center;
   padding: 20px; overflow: auto;
@@ -48,6 +53,9 @@ body { margin: 0; }
   background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.12);
   max-width: 100%; max-height: 100%; width: auto; height: auto;
 }
+.view-group { cursor: move; }
+.view-hitbox { fill: transparent; stroke: transparent; stroke-dasharray: 2,2; stroke-width: 0.4; }
+.view-group:hover .view-hitbox { stroke: #2563eb; fill: rgba(37, 99, 235, 0.03); }
 .ord-label { cursor: grab; user-select: none; }
 .ord-label:active { cursor: grabbing; }
 .error { color: #dc2626; font-size: 12px; background: #fef2f2; padding: 8px; border-radius: 6px; }
