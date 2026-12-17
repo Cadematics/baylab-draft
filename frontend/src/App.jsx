@@ -278,19 +278,17 @@ export default function App() {
       onPointerUp={() => { setDragState(null); setPanStart(null); }}
     >
       <header className="topbar">
-        <h1>Baylabtech Draft — 3D STEP to 2D Manufacturing Drawing</h1>
+        <div className="brand">
+          <div className="brand-mark">B</div>
+          <h1>Baylabtech Draft</h1>
+          {ir && <span className="status-pill">A3 · MM · {activeViews.length} VIEWS</span>}
+        </div>
         <div className="actions">
-          <div className="zoom-controls">
-            <button onClick={() => setZoom((z) => Number(Math.max(0.25, z - 0.25).toFixed(2)))} title="Zoom out">−</button>
-            <span className="zoom-readout">{Math.round(zoom * 100)}%</span>
-            <button onClick={() => setZoom((z) => Number(Math.min(4, z + 0.25).toFixed(2)))} title="Zoom in">+</button>
-            <button onClick={resetView} title="Reset zoom and pan">Fit</button>
-          </div>
           <button className="btn" disabled={!ir} onClick={() => exportFile("dxf")}>
-            Export .DXF
+            Export DXF
           </button>
           <button className="btn btn-primary" disabled={!ir} onClick={() => exportFile("pdf")}>
-            Export .PDF
+            Export PDF
           </button>
         </div>
       </header>
@@ -603,7 +601,15 @@ export default function App() {
             </svg>
             </div>
           ) : (
-            <div className="hint">No drawing loaded yet.</div>
+            <div className="hint">Drop a <strong>.STEP</strong> file on the left to generate a drawing.</div>
+          )}
+          {ir && (
+            <div className="zoom-dock" onPointerDown={(e) => e.stopPropagation()}>
+              <button onClick={() => setZoom((z) => Number(Math.max(0.25, z - 0.25).toFixed(2)))} title="Zoom out">−</button>
+              <span className="zoom-readout">{Math.round(zoom * 100)}%</span>
+              <button onClick={() => setZoom((z) => Number(Math.min(4, z + 0.25).toFixed(2)))} title="Zoom in">+</button>
+              <button onClick={resetView} title="Reset zoom and pan">Fit</button>
+            </div>
           )}
         </main>
       </div>
