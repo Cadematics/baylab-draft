@@ -253,6 +253,42 @@ export default function App() {
     }));
   }
 
+  function updateCustomDim(idx, patch) {
+    setIr((prev) => {
+      const next = [...(prev.custom_dims || [])];
+      if (!next[idx]) return prev;
+      next[idx] = { ...next[idx], ...patch };
+      return { ...prev, custom_dims: next };
+    });
+  }
+
+  function handlePointMeasureClick(e, xMm, yMm) {
+    if (!measureMode) return;
+    e.stopPropagation();
+    const px = Number(xMm.toFixed(2));
+    const py = Number(yMm.toFixed(2));
+    if (!measureStart) {
+      setMeasureStart({ x: px, y: py });
+      return;
+    }
+    const dist = Math.hypot(px - measureStart.x, py - measureStart.y);
+    if (dist < 0.05) return;
+    const newDim = {
+      kind: "aligned",
+      x1: measureStart.x,
+      y1: measureStart.y,
+      x2: px,
+      y2: py,
+      value: Number(dist.toFixed(2)),
+      label: `${dist.toFixed(1)}`,
+    };
+    setIr((prev) => ({
+      ...prev,
+      custom_dims: [...(prev.custom_dims || []), newDim],
+    }));
+    setMeasureStart(null);
+  }
+
   function removeCustomDim(idx) {
     setIr((prev) => ({
       ...prev,
@@ -627,6 +663,24 @@ export default function App() {
                         onClick={(e) => handleEdgeMeasureClick(e, pl, ox, oy, sc)}
                       />
                     ))}
+                    {measureMode && view.visible.flatMap((pl, pIdx) => {
+                      const pts = [pl[0], pl[pl.length - 1]];
+                      return pts.map(([vx, vy], eIdx) => {
+                        const sx = ox + vx * sc;
+                        const sy = oy + vy * sc;
+                        const isStart = measureStart && Math.hypot(sx - measureStart.x, sy - measureStart.y) < 0.5;
+                        return (
+                          <circle
+                            key={`sp-${pIdx}-${eIdx}`}
+                            className={`snap-point ${isStart ? "active" : ""}`}
+                            cx={sx}
+                            cy={flipY(sy)}
+                            r={isStart ? 1.5 : 1.8}
+                            onClick={(e) => handlePointMeasureClick(e, sx, sy)}
+                          />
+                        );
+                      });
+                    })}
                     <text
                       x={ox + (view.width * sc) / 2}
                       y={flipY(oy - 6.5)}
@@ -724,22 +778,22 @@ export default function App() {
                 ))}
               </g>
 
-              {/* Custom Measurements */}
+              {/* Custom Measurements (matched to original ordinate dimension style) */}
               {(ir.custom_dims || []).map((cd, idx) => {
                 const mx = (cd.x1 + cd.x2) / 2;
                 const my = (cd.y1 + cd.y2) / 2;
+                const display = cd.overrideText ?? cd.label ?? `${cd.value.toFixed(1)}`;
                 return (
                   <g
                     key={`cd-${idx}`}
-                    style={{ cursor: "pointer" }}
-                    onClick={(e) => { if (!measureMode) { e.stopPropagation(); removeCustomDim(idx); } }}
-                    title="Click to remove measurement"
+                    className="ord-label"
+                    onContextMenu={(e) => openContextMenu(e, { kind: "cdim", idx })}
                   >
-                    <line x1={cd.x1} y1={flipY(cd.y1)} x2={cd.x2} y2={flipY(cd.y2)} stroke="#2563eb" strokeWidth="0.4" />
-                    <circle cx={cd.x1} cy={flipY(cd.y1)} r="0.9" fill="#2563eb" />
-                    <circle cx={cd.x2} cy={flipY(cd.y2)} r="0.9" fill="#2563eb" />
-                    <text x={mx} y={flipY(my + 2.0)} fontSize="2.8" fontWeight="700" textAnchor="middle" fill="#2563eb">
-                      {cd.label || `${cd.value.toFixed(1)} mm`}
+                    <line x1={cd.x1} y1={flipY(cd.y1)} x2={cd.x2} y2={flipY(cd.y2)} stroke="#047857" strokeWidth="0.25" />
+                    <circle cx={cd.x1} cy={flipY(cd.y1)} r="0.65" fill="#047857" />
+                    <circle cx={cd.x2} cy={flipY(cd.y2)} r="0.65" fill="#047857" />
+                    <text x={mx} y={flipY(my + 1.6)} fontSize="2.7" textAnchor="middle" fill="#047857">
+                      {display}
                     </text>
                   </g>
                 );
@@ -806,8 +860,47 @@ export default function App() {
               <div className="ctx-divider" />
             </>
           )}
-          <button onClick={() => handleMenuAction("duplicate")}>Duplicate</button>
-          <button className="danger" onClick={() => handleMenuAction("delete")}>Delete</button>
+          {contextMenu.kind === "cdim" && (() => {
+            const cd = ir?.custom_dims?.[contextMenu.idx];
+            if (!cd) return null;
+            return (
+              <>
+                <div className="ctx-label">Edit Dimension</div>
+                <input
+                  className="ctx-input"
+                  value={cd.overrideText ?? cd.label ?? `${cd.value.toFixed(1)}`}
+                  onChange={(e) => updateCustomDim(contextMenu.idx, { overrideText: e.target.value })}
+                  placeholder="Label text..."
+                />
+                {cd.kind === "radius" && (
+                  <button
+                    onClick={() => {
+                      const isDia = (cd.label || "").startsWith("Ø");
+                      const nextLabel = isDia
+                        ? `R${cd.value.toFixed(1)}`
+                        : `Ø${(cd.value * 2).toFixed(1)}`;
+                      updateCustomDim(contextMenu.idx, { label: nextLabel, overrideText: nextLabel });
+                      setContextMenu(null);
+                    }}
+                  >
+                    Toggle R / Ø
+                  </button>
+                )}
+                <button
+                  className="danger"
+                  onClick={() => { removeCustomDim(contextMenu.idx); setContextMenu(null); }}
+                >
+                  Delete
+                </button>
+              </>
+            );
+          })()}
+          {contextMenu.kind !== "cdim" && (
+            <>
+              <button onClick={() => handleMenuAction("duplicate")}>Duplicate</button>
+              <button className="danger" onClick={() => handleMenuAction("delete")}>Delete</button>
+            </>
+          )}
         </div>
       )}
     </div>

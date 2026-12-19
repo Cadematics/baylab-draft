@@ -226,7 +226,7 @@ def export_sheet_dxf(ir: Dict, out_path: str | Path) -> Path:
         x2, y2 = cd["x2"], cd["y2"]
         mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
         msp.add_line((x1, y1), (x2, y2), dxfattribs={"layer": "DIM"})
-        msp.add_text(cd.get("label", f"{cd['value']:.1f}"), dxfattribs={"layer": "DIM", "height": 2.6}).set_placement((mx, my + 1.5))
+        msp.add_text(cd.get("overrideText") or cd.get("label") or f"{cd['value']:.1f}", dxfattribs={"layer": "DIM", "height": 2.6}).set_placement((mx, my + 1.5))
 
     out = Path(out_path)
     doc.saveas(str(out))
@@ -333,15 +333,15 @@ def export_sheet_pdf(ir: Dict, out_path: str | Path) -> Path:
 
     # Custom user-added measurements
     if ir.get("custom_dims"):
-        c.setStrokeColorRGB(0.15, 0.39, 0.92)
-        c.setFillColorRGB(0.15, 0.39, 0.92)
+        c.setStrokeColorRGB(0.05, 0.45, 0.25)
+        c.setFillColorRGB(0.05, 0.45, 0.25)
         c.setLineWidth(0.22 * mm)
         c.setFont("Helvetica-Bold", 6.8)
         for cd in ir.get("custom_dims", []):
             x1, y1, x2, y2 = cd["x1"], cd["y1"], cd["x2"], cd["y2"]
             mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
             c.line(x1 * mm, y1 * mm, x2 * mm, y2 * mm)
-            c.drawCentredString(mx * mm, (my + 1.8) * mm, cd.get("label", f"{cd['value']:.1f} mm"))
+            c.drawCentredString(mx * mm, (my + 1.8) * mm, cd.get("overrideText") or cd.get("label") or f"{cd['value']:.1f}")
 
     c.showPage()
     c.save()

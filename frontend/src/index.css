@@ -557,3 +557,31 @@ body {
   stroke: var(--accent-blue);
   stroke-width: 1.4;
 }
+
+/* Snap-to-point handles in Measure mode */
+.snap-point {
+  fill: transparent;
+  stroke: transparent;
+  cursor: crosshair;
+  pointer-events: all;
+}
+.canvas-wrap.measuring .snap-point:hover {
+  fill: #059669;
+  stroke: #ffffff;
+  stroke-width: 0.5;
+  r: 1.6;
+}
+.snap-point.active {
+  fill: #2563eb;
+  stroke: #ffffff;
+  stroke-width: 0.5;
+}
+.ctx-input {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border-input);
+  border-radius: 5px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  margin-bottom: 4px;
+}
